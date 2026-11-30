@@ -1,0 +1,14 @@
+{
+  "name": "Antigravity",
+  "short": "AGY",
+  "version": "1.0.0",
+  "description": "Antigravity（CLI / 2.0 / IDE）の会話ログ（transcript.jsonl）を読み取り専用で監視し、思考・回答・ツール作業内容・質問・完了・エラー・モデル名・CTX を表示します。",
+  "main": "index.js",
+  "enabledByDefault": false,
+  "settings": {
+    "brainDirs": "auto",
+    "staleSeconds": 180,
+    "toolLogs": true,
+    "showStepUpdates": false
+  }
+}

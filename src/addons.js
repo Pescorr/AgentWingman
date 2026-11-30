@@ -99,6 +99,10 @@ class AddonManager extends EventEmitter {
         this.emit("change");
       },
       event: (ev = {}) => { if (run.active) this.emit("event", { type: ev.type || "custom", text: ev.text, source: id, ts: Date.now() }); },
+      work: (text) => {
+        const clean = String(text || "").replace(/\s+/g, " ").trim();
+        if (run.active && clean) this.emit("work", { text: clean, source: id, ts: Date.now() });
+      },
       notice: (text) => { if (run.active) this.emit("notice", `${state.name}: ${text}`); }, // a problem the user should see (shown as a bubble, logged)
       log: (...args) => this.log.info(`[${id}]`, ...args),
     };

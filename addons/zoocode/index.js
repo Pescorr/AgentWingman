@@ -1,11 +1,17 @@
-// Zoocode addon: turns the newest task's files into activity, signals and one-shot events.
+// Zoocode addon: turns the newest task's files into activity, signals, one-shot events,
+// and per-tool work log lines routed to AgentWingman's "作業内容" overlay route.
 const { ZoocodeSource, findTasksDir } = require("./source");
 
 const LIVE = new Set(["thinking", "writing", "running"]);
 
 exports.activate = (ctx) => {
-  const { tasksDir, staleSeconds, approvalGraceMs } = ctx.settings;
-  const src = new ZoocodeSource({ tasksDir: tasksDir === "auto" ? findTasksDir() : tasksDir, approvalGraceMs });
+  const { tasksDir, staleSeconds, approvalGraceMs, toolLogs = true, showTodoUpdates = false } = ctx.settings;
+  const src = new ZoocodeSource({
+    tasksDir: tasksDir === "auto" ? findTasksDir() : tasksDir,
+    approvalGraceMs,
+    toolLogs,
+    showTodoUpdates,
+  });
   let last = null;
 
   function publish() {
@@ -34,6 +40,9 @@ exports.activate = (ctx) => {
 
   src.on("state", (s) => { last = s; publish(); });
   src.on("event", (e) => ctx.event({ type: e.type }));
+  src.on("work", (w) => {
+    if (toolLogs !== false && typeof ctx.work === "function") ctx.work(w.text);
+  });
   src.on("error", (e) => ctx.log("watch error:", e.message));
   src.start();
   const timer = setInterval(publish, 15000); // lets old activity fall back to idle

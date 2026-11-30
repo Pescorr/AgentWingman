@@ -44,6 +44,7 @@ const DEFAULTS = {
     chatlogFadeSeconds: 6,                  // ... then fade out over this long (0 = stay until pushed out)
     chatlogOpacity: 0.85,                   // chat lines are this much fainter than the rest
   },
+  alwaysOnTop: true,                        // the character and task window stay above other windows (the overlay always does)
   alwaysOnTopLevel: "screen-saver",         // stays above borderless-fullscreen games
   addons: {},                               // <id>: { enabled, settings } - see ADDONS.md
   position: null,                           // {x, y} after you drag the character

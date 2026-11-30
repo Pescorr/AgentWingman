@@ -43,7 +43,7 @@ step("bundled characters load (skin.json format)", () => {
 });
 
 // 3. every addon passes the harness (ports chosen so a running AgentWingman does not collide)
-const ADDON_SETTINGS = { webhook: { port: 18765 }, "claude-code": { port: 18766 }, "llama-log": { port: 18767 }, strata: { url: "http://127.0.0.1:1" }, zoocode: {}, comfyui: { url: "http://127.0.0.1:1" } };
+const ADDON_SETTINGS = { webhook: { port: 18765 }, "claude-code": { port: 18766 }, "llama-log": { port: 18767 }, strata: { url: "http://127.0.0.1:1" }, zoocode: {}, comfyui: { url: "http://127.0.0.1:1" }, antigravity: {}, agentchattr: { url: "http://127.0.0.1:1" } };
 for (const id of fs.readdirSync(path.join(ROOT, "addons")).filter((d) => !d.startsWith("_"))) {
   step(`addon harness: ${id}`, () => {
     const r = run(process.execPath, ["tools/addon-harness.js", `addons/${id}`, "--settings", JSON.stringify(ADDON_SETTINGS[id] || {}), "--seconds", "2"], 60);

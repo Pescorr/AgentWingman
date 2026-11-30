@@ -4,7 +4,7 @@
 **質問・承認待ち・完了・エラー** のときに合図を出すアプリです。
 
 ウィンドウを閉じてゲームをしていても、「今どうなっているか」「呼ばれているか」が一目で分かることを目的にしています。
-何を見張るかは **アドオン** で決まります。同梱は Strata / SyncStrata（ローカル LLM サーバー）、Claude Code、
+何を見張るかは **アドオン** で決まります。同梱は Strata / SyncStrata（ローカル LLM サーバー）、Claude Code、Antigravity、
 llama.cpp（llama-server のログ）、Zoocode（VS Code 拡張）、ComfyUI（画像・動画生成。何を作っているかを文章にして表示）、Webhook（汎用の受け口）で、ほかのツール用のアドオンも
 自分で作れます（[ADDONS.md](ADDONS.md)、AI に作らせる場合は [docs/AI_ADDON_GUIDE.md](docs/AI_ADDON_GUIDE.md)）。
 
@@ -59,6 +59,7 @@ AgentWingman\
 |---|---|
 | 一時的にすべて隠す | ウィンドウごと隠す。トレイのアイコンを左クリックで戻ります |
 | 表示項目 | キャラクター、タスクウィンドウ（キャラクター左の情報欄まるごと）、その中の各行（タスク情報／状態／リアルタイム思考内容／コンテキスト量・接続状態）を個別にオン/オフ。画面に何も残らなくなる切り替えはできません |
+| 最前面に表示（キャラクターとタスクウィンドウ） | オンで常にほかのウィンドウの上に出します（初期設定）。オフにすると普通のウィンドウと同じく後ろに隠れます。画面オーバーレイはどちらでも最前面です |
 | キャラクターの種類 | 標準のパイロットと、自作の画像キャラクターを切り替え |
 | アドオン | 見張る対象のオン/オフ、アドオンフォルダ、設定 |
 | サウンド | 合図の音 |
@@ -209,6 +210,7 @@ LGPL 版の最新安定版をダウンロードし、チェックサムを照合
 | Zoocode | 質問・承認待ち・完了・エラー、モード、サブタスクの深さ、コンテキスト圧縮 | VS Code 拡張 Zoocode / Roo Code。内部ファイルを読むため拡張の更新で動かなくなることがあります |
 | Webhook | `http://127.0.0.1:8768` に送られた状態・合図をそのまま表示 | 送る側（curl、自作スクリプトなど） |
 | Claude Code | 承認待ち・入力待ち・完了・エラー・圧縮・サブエージェント。複数セッション対応 | Claude Code へのフック登録（[addons/claude-code/README.md](addons/claude-code/README.md)） |
+| Antigravity | 思考・回答・ツール作業内容・質問・完了・エラー・モデル名・CTX | 設定変更不要（`~/.gemini/antigravity*/brain/` のログを読み取り専用で監視。[addons/antigravity/README.md](addons/antigravity/README.md)） |
 | llama.cpp（ログ連携） | 思考と回答のリアルタイム本文、tok/s、CTX。**アプリの接続先は 8080 のまま** | llama-server の起動 bat を AgentWingman 版にする（[addons/llama-log/README.md](addons/llama-log/README.md)） |
 
 詳しい使い方と自作の方法は [ADDONS.md](ADDONS.md) にあります。
@@ -228,6 +230,7 @@ LGPL 版の最新安定版をダウンロードし、チェックサムを照合
 | `tailLines` | `2` | 思考内容の表示行数 |
 | `launcher` | — | `enabled`（使う）、`autoShow`（自動で出す）、`idleSeconds`（何秒待ってから出すか）、`items`（`{label, path}` の並び） |
 | `addons` | `{}` | アドオンごとの `enabled` と `settings` |
+| `alwaysOnTop` | `true` | キャラクターとタスクウィンドウを最前面に出す（トレイ →「最前面に表示」）。画面オーバーレイは常に最前面です |
 | `alwaysOnTopLevel` | `"screen-saver"` | ボーダーレス全画面のゲームの上にも出す。排他的フルスクリーンの上には出せません |
 | `position` / `size` | `null` | ドラッグ後の位置と大きさ |
 

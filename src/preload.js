@@ -21,4 +21,5 @@ contextBridge.exposeInMainWorld("wingman", {
   pathOf: (file) => { try { return webUtils.getPathForFile(file) || ""; } catch { return ""; } },
   launcherDrop: (paths) => ipcRenderer.send("launcher-drop", paths),
   ready: () => ipcRenderer.send("ready"),
+  alive: (busyMs) => ipcRenderer.send("alive", busyMs),
 });

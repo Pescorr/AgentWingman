@@ -1,0 +1,19 @@
+{
+  "name": "agentchattr",
+  "short": "CHATTR",
+  "version": "1.0.0",
+  "description": "agentchattr の稼働中エージェント、choices 質問待ち、ジョブ／ルール提案の承認待ち、エージェントからの返答をキャラクターとオーバーレイに表示します。agentchattr 本体は変更不要（読み取り専用）で、無効化またはフォルダ削除だけで元に戻ります。",
+  "main": "index.js",
+  "enabledByDefault": false,
+  "settings": {
+    "url": "http://127.0.0.1:8300",
+    "busyPollMs": 1000,
+    "idlePollMs": 2000,
+    "previewChars": 80,
+    "pendingLookbackMinutes": 10,
+    "notifyOnDecision": true,
+    "notifyOnProposal": true,
+    "notifyOnReply": true,
+    "channelFilter": []
+  }
+}

@@ -52,7 +52,7 @@ const manager = new AddonManager({
   roots: [path.dirname(addonDir)], getConfig: () => cfg, saveConfig: () => {},
   log: { info: (...a) => console.log(ts(), "log ", ...a), warn: (...a) => console.log(ts(), "WARN", ...a), error: (...a) => console.log(ts(), "ERR ", ...a) },
 });
-let updates = 0, wentOnline = false, badActivity = null, badSignal = null, events = 0, notices = 0, lastLine = "";
+let updates = 0, wentOnline = false, badActivity = null, badSignal = null, events = 0, works = 0, notices = 0, lastLine = "";
 manager.on("change", () => {
   const s = manager.states().find((x) => x.id === id);
   if (!s) return;
@@ -67,6 +67,7 @@ manager.on("change", () => {
   if (line !== lastLine) { console.log(ts(), "view", line); lastLine = line; }
 });
 manager.on("event", (e) => { events++; console.log(ts(), "evt ", e.type, e.text || ""); });
+manager.on("work", (w) => { works++; console.log(ts(), "work", w.text || ""); });
 manager.on("notice", (t) => { notices++; console.log(ts(), "note", t); });
 
 (async () => {
@@ -89,7 +90,7 @@ manager.on("notice", (t) => { notices++; console.log(ts(), "note", t); });
   else console.log("  warn went online at some point - never online (fine if the watched tool was not running; use --expect-online to require it)");
   check(badActivity === null, "activity values are valid", badActivity ? `got "${badActivity}"` : "");
   check(badSignal === null, "signal kinds are valid", badSignal ? `got "${badSignal}"` : "");
-  console.log(`   (${events} events, ${notices} notices)`);
+  console.log(`   (${events} events, ${works} works, ${notices} notices)`);
 
   // a clean stop leaves nothing running: timers, servers and watchers must be closed by the stop function
   const timer = setTimeout(() => {

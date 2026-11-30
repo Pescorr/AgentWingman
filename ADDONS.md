@@ -20,6 +20,7 @@ AgentWingman 本体は「キャラクターとパネル」だけを持ち、**�
 | `claude-code` | Claude Code のフックから、承認待ち・入力待ち・完了・エラー・圧縮・サブエージェントを受け取る（[説明](addons/claude-code/README.md)） | オフ |
 | `llama-log` | llama-server の詳細ログをパイプで受け取り、思考と回答をリアルタイムに表示。アプリの接続先は変えない（[説明](addons/llama-log/README.md)） | オフ |
 | `comfyui` | ComfyUI が何を作っているか（画像／動画、モデル、サイズ、ステップ数、プロンプト冒頭）を文章にして表示。経過時間・順番待ち・完了・エラーも（[説明](addons/comfyui/README.md)） | オフ |
+| `antigravity` | Antigravity（CLI / 2.0 / IDE）の会話ログを監視し、思考・回答・ツール作業内容・質問・完了・エラー・モデル名・CTX を表示（[説明](addons/antigravity/README.md)） | オフ |
 
 休止中のアドオン: `addons/_disabled-openai-relay`（LM Studio・Ollama などとアプリの間に入る中継役。
 [説明](addons/_disabled-openai-relay/README.md)）。フォルダ名が `_` で始まるので読み込まれません（exe 版には入っていません）。
@@ -82,6 +83,7 @@ exports.activate = (ctx) => {
 | 名前 | 内容 |
 |---|---|
 | `ctx.update(patch)` | 状態を伝える。渡した項目だけが上書きされます |
+| `ctx.work(text)` | 作業内容ログ（実行中のツールや MCP など）を 1 件ずつ静かに画面オーバーレイの「作業内容」ルートへ送る（無音・他アドオンの優先順位に左右されない） |
 | `ctx.event({ type, text })` | 一回だけの反応（吹き出し＋効果音）。`text` が吹き出しの文 |
 | `ctx.settings` | 設定（addon.json の既定値 + config.json の上書き） |
 | `ctx.id` / `ctx.name` / `ctx.dir` | アドオンの ID・名前・フォルダ |

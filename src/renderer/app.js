@@ -376,6 +376,12 @@ for (const grip of document.querySelectorAll(".grip")) {
     body.classList.add("resizing");
     window.wingman.resizeStart(grip.dataset.edge);
   });
+  grip.addEventListener("lostpointercapture", () => {
+    if (!resizing) return;
+    resizing = false;
+    body.classList.remove("resizing");
+    window.wingman.resizeEnd();
+  });
   grip.addEventListener("pointerup", () => {
     if (!resizing) return;
     resizing = false;
@@ -398,7 +404,18 @@ for (const el of [pilot, $("hud")]) {
       window.wingman.dragStart();
     }
   });
-  el.addEventListener("pointerup", () => {
+  // the press can end without a pointerup (capture lost, Windows cancelled it): never leave a drag running
+  el.addEventListener("lostpointercapture", () => {
+    if (dragging) window.wingman.dragEnd();
+    press = null;
+    dragging = false;
+  });
+  el.addEventListener("pointerup", (e) => {
+    // a release without its press (the press was dropped before reaching the page): still a click
+    if (!press && !dragging && e.button === 0) {
+      if (el === pilot && launcher.enabled) { hush(); if (launcherOpen) dismissedThisIdle = true; setLauncher(!launcherOpen, true); } else hush();
+      return;
+    }
     if (dragging) window.wingman.dragEnd();
     else if (press && el === pilot && launcher.enabled) {
       // the character opens and closes the launcher at any time (and the click also acknowledges a signal)
@@ -412,6 +429,14 @@ for (const el of [pilot, $("hud")]) {
 }
 
 window.addEventListener("error", (e) => console.error(e.message, e.filename + ":" + e.lineno));
+
+// tells the main process the window is answering, and how late this timer ran (= how busy the page was)
+let aliveAt = performance.now();
+setInterval(() => {
+  const now = performance.now();
+  window.wingman.alive(Math.round(now - aliveAt - 1000));
+  aliveAt = now;
+}, 1000);
 window.addEventListener("unhandledrejection", (e) => console.error("unhandled:", e.reason && (e.reason.stack || e.reason)));
 
 // --snapshot helper: resolves once a state's video has a frame on screen (rewound to its first frame when `still`)

@@ -17,7 +17,7 @@ if (process.argv.includes("--maker")) {
   return;
 }
 
-const { app, BrowserWindow, ipcMain, screen, Tray, Menu, nativeImage, shell, dialog, protocol, net } = require("electron");
+const { app, BrowserWindow, ipcMain, screen, Tray, Menu, nativeImage, shell, dialog, protocol, net, powerMonitor } = require("electron");
 const fs = require("fs");
 const path = require("path");
 const { pathToFileURL } = require("url");
@@ -155,14 +155,18 @@ function applyBounds() {
 function createWindow() {
   const { width, height, zoom } = windowSize();
   const pos = onSomeScreen(cfg.position, width) ? cfg.position : defaultPosition(width, height);
+  // focusable: a window that cannot be activated has its mouse PRESS dropped by Chromium whenever Windows
+  // asks it to activate on a click (only the release got through, so clicks and drags stopped working after
+  // a while). It is still shown without taking focus (showInactive) and only becomes active when clicked,
+  // like any app. "toolbar" keeps it out of Alt+Tab.
   win = new BrowserWindow({
     width, height, x: pos.x, y: pos.y,
-    frame: false, transparent: true, resizable: false, hasShadow: false,
-    skipTaskbar: true, alwaysOnTop: true, focusable: false, show: false,
+    frame: false, transparent: true, resizable: false, hasShadow: false, type: "toolbar",
+    skipTaskbar: true, alwaysOnTop: cfg.alwaysOnTop, focusable: true, show: false,
     webPreferences: { preload: path.join(__dirname, "preload.js"), contextIsolation: true, nodeIntegration: false, backgroundThrottling: false },
   });
-  win.setAlwaysOnTop(true, cfg.alwaysOnTopLevel);
-  win.setIgnoreMouseEvents(true, { forward: true }); // clicks pass through except over the character and panel
+  if (cfg.alwaysOnTop) win.setAlwaysOnTop(true, cfg.alwaysOnTopLevel);
+  win.setIgnoreMouseEvents(true); // clicks pass through except over the character and panel (see the polling below)
   win.webContents.on("did-finish-load", () => win.webContents.setZoomFactor(zoom));
   win.webContents.on("console-message", (e, level, message) => {
     const lv = e.level ?? level, msg = e.message ?? message; // Electron 33 passes (event, level, message, ...)
@@ -273,6 +277,14 @@ const quietMoods = new Set(["idle", "offline"]);
 function overlayEvent(e) {
   const text = e.text || EVENT_TEXT[e.type];
   if (text) sendOverlay("item", { style: cfg.overlay.routes.event, kind: "event", text });
+}
+
+function overlayWork(w) {
+  if (!overlay || !w || !w.text) return;
+  const raw = String(w.text).replace(/\s+/g, " ").trim();
+  if (!raw) return;
+  lastFed.work = raw;
+  sendOverlay("item", { style: cfg.overlay.routes.work, kind: "work", text: raw.length > 80 ? raw.slice(0, 79) + "…" : raw });
 }
 
 let overlayGreet = false; // greet with a sample once the user turns the overlay on
@@ -415,6 +427,7 @@ function startAddons() {
   let pending = null; // addons may report many times a second; redraw at most every 50ms
   addons.on("change", () => { if (!pending) pending = setTimeout(() => { pending = null; pushView(); }, 50); });
   addons.on("event", (e) => { send("event", e); overlayEvent(e); });
+  addons.on("work", (w) => overlayWork(w));
   addons.on("notice", (text) => { log.warn("addon notice:", text); send("notice", text); });
   addons.startAll();
   setInterval(pushView, 15000); // lets an old "complete" fade out
@@ -515,16 +528,16 @@ ipcMain.on("launcher-open", async (_e, i) => {
   if (err) send("notice", `開けませんでした: ${it.label}`);
 });
 ipcMain.on("launcher-add", () => {
-  Menu.buildFromTemplate([
+  popupMenu(Menu.buildFromTemplate([
     { label: "アプリ・ファイル・ショートカットを追加…", click: () => pickLauncherPaths("file") },
     { label: "フォルダを追加…", click: () => pickLauncherPaths("folder") },
-  ]).popup({ window: win });
+  ]));
 });
 ipcMain.on("launcher-drop", (_e, paths) => addLauncherPaths(paths));
 ipcMain.on("launcher-menu", (_e, i) => {
   const it = cfg.launcher.items[i];
   if (!it) return;
-  Menu.buildFromTemplate([
+  popupMenu(Menu.buildFromTemplate([
     { label: `「${it.label}」を開く`, click: () => shell.openPath(it.path) },
     { label: "保存場所を開く", click: () => shell.showItemInFolder(it.path) },
     { type: "separator" },
@@ -532,7 +545,7 @@ ipcMain.on("launcher-menu", (_e, i) => {
     { label: "右へ移動", enabled: i < cfg.launcher.items.length - 1, click: () => moveLauncherItem(i, 1) },
     { type: "separator" },
     { label: "ランチャーから外す", click: () => { cfg.launcher.items.splice(i, 1); saveLauncher(); } },
-  ]).popup({ window: win });
+  ]));
 });
 
 // characters\ or addons\ (next to the exe; under %APPDATA% only when the exe's folder is read-only)
@@ -599,12 +612,28 @@ function applySkin(id) {
     send("skin", null);
     send("notice", `キャラクター読込失敗: ${e.message}`);
   }
-  // edits to the images or skin.json show up right away
+  // edits to the images or skin.json show up right away. Windows also sends change notices when nothing
+  // was written (reads, scans), so reload only when a file's size or write time really changed.
   try {
-    let t;
-    skinWatcher = fs.watch(found.dir, () => { clearTimeout(t); t = setTimeout(() => applySkin(id), 400); });
+    let t, stamp = folderStamp(found.dir);
+    skinWatcher = fs.watch(found.dir, () => {
+      clearTimeout(t);
+      t = setTimeout(() => {
+        const now = folderStamp(found.dir);
+        if (now === stamp) return;
+        stamp = now;
+        log.info("character files changed; reloading:", id);
+        applySkin(id);
+      }, 400);
+    });
   } catch {}
   return done;
+}
+
+function folderStamp(dir) {
+  try {
+    return fs.readdirSync(dir).map((f) => { const s = fs.statSync(path.join(dir, f)); return `${f}:${s.size}:${s.mtimeMs}`; }).join("|");
+  } catch { return ""; }
 }
 
 function setCharacter(id) {
@@ -826,6 +855,7 @@ function trayMenu() {
       ],
     },
     { label: "サウンド", type: "checkbox", checked: cfg.sound, click: (i) => { cfg.sound = i.checked; persist(); sendSettings(); } },
+    { label: "最前面に表示（キャラクターとタスクウィンドウ）", type: "checkbox", checked: cfg.alwaysOnTop, click: (i) => setOnTop(i.checked) },
     { label: "大きさと位置を元に戻す", click: () => { cfg.size = null; cfg.position = null; persist(); applyBounds(); } },
     {
       label: "Windows の起動時に起動", type: "checkbox", visible: app.isPackaged, // a dev checkout would register electron.exe itself
@@ -844,9 +874,14 @@ function refreshTray() {
 }
 
 // right-clicking the character or the task window opens the same menu as the tray icon
-ipcMain.on("show-menu", () => {
-  if (win && !win.isDestroyed()) trayMenu().popup({ window: win });
-});
+// Menus are shown the way the tray icon shows its own. The window never takes focus (it must not steal the
+// keyboard from a game), and a menu popped up from such a window cannot see clicks outside it, so it stayed
+// open until clicked through; the tray's way makes Windows close it on any click elsewhere.
+function popupMenu(menu) {
+  if (tray && !tray.isDestroyed()) tray.popUpContextMenu(menu, screen.getCursorScreenPoint());
+  else if (win && !win.isDestroyed()) menu.popup({ window: win });
+}
+ipcMain.on("show-menu", () => popupMenu(trayMenu()));
 
 function toggleVisible() {
   win.isVisible() ? win.hide() : win.showInactive();
@@ -873,12 +908,17 @@ ipcMain.on("skin-ready", () => { if (skinReady) { skinReady(); skinReady = null;
 // Click-through: the window takes the mouse only over the character, panel, bubble or launcher.
 // The cursor is polled instead of relying on mouse-enter events, because Windows sends none while a file
 // is being dragged in from Explorer - the drop would otherwise fall through to the window behind.
-let hitRects = [], ignoring = true;
+// No { forward: true }: forwarding installs a system-wide low-level mouse hook in this process, which made the
+// whole PC's mouse stutter whenever the app was busy, and Windows silently removes such a hook after a slow
+// moment. The polling below is all the window needs (hover works once the cursor is over a hit area).
+let hitRects = [], ignoring = true, ignoreSetAt = 0;
 ipcMain.on("hit-rects", (_e, rects) => { hitRects = Array.isArray(rects) ? rects : []; });
 function setIgnore(on) {
-  if (on === ignoring) return;
+  // re-applied every 2s even when unchanged, so the window can never stay stuck in the wrong state
+  if (on === ignoring && Date.now() - ignoreSetAt < 2000) return;
   ignoring = on;
-  win.setIgnoreMouseEvents(on, { forward: true });
+  ignoreSetAt = Date.now();
+  win.setIgnoreMouseEvents(on);
 }
 setInterval(() => {
   if (!win || win.isDestroyed() || !win.isVisible()) return;
@@ -887,6 +927,45 @@ setInterval(() => {
   const x = (c.x - b.x) / z, y = (c.y - b.y) / z; // screen DIPs -> page CSS pixels
   setIgnore(!hitRects.some((r) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h));
 }, 50);
+
+// Busy moments go to the log: the main process stalling, or the window not answering. They explain
+// "clicks do nothing for a while" afterwards. (Each is logged at most once a minute.)
+let lagAt = Date.now(), lagLogged = 0, rendererPing = Date.now(), rendererSilentLogged = 0;
+setInterval(() => {
+  const now = Date.now(), late = now - lagAt - 250;
+  lagAt = now;
+  if (late > 500 && now - lagLogged > 60000) { lagLogged = now; log.warn(`main process was busy for ${late} ms`); }
+  if (win && !win.isDestroyed() && now - rendererPing > 10000 && now - rendererSilentLogged > 60000) {
+    rendererSilentLogged = now;
+    log.warn(`the window has not answered for ${Math.round((now - rendererPing) / 1000)} s`);
+  }
+}, 250);
+let rendererBusyLogged = 0;
+ipcMain.on("alive", (_e, busyMs) => {
+  rendererPing = Date.now();
+  if (busyMs > 500 && rendererPing - rendererBusyLogged > 60000) { rendererBusyLogged = rendererPing; log.warn(`the window was busy for ${busyMs} ms`); }
+});
+
+// Windows (or another program) sometimes takes the topmost flag away - after sleep, locking the screen, a
+// full-screen game, an Explorer restart... The window is not told, so it used to stay behind other windows
+// (and unclickable) until restarted. isAlwaysOnTop() reports the real state, so check it and put it back.
+let topmostLost = 0;
+function keepOnTop(w, name, force = false) {
+  if (!w || w.isDestroyed() || !w.isVisible() || (!force && w.isAlwaysOnTop())) return;
+  w.setAlwaysOnTop(true, cfg.alwaysOnTopLevel); // also lifts it above topmost windows that came later
+  if (!force && topmostLost++ % 60 === 0) log.warn(`${name} was no longer always on top; put it back (${topmostLost} time(s))`);
+}
+// the character and task window only when "最前面に表示" is on; the overlay always (it is click-through)
+setInterval(() => { if (cfg && cfg.alwaysOnTop) keepOnTop(win, "the window"); keepOnTop(overlay, "the overlay"); }, 1000);
+function reassertOnTop() { if (cfg.alwaysOnTop) keepOnTop(win, "the window", true); keepOnTop(overlay, "the overlay", true); }
+
+function setOnTop(on) {
+  cfg.alwaysOnTop = on;
+  if (on) win.setAlwaysOnTop(true, cfg.alwaysOnTopLevel);
+  else win.setAlwaysOnTop(false);
+  persist();
+  refreshTray();
+}
 
 ipcMain.on("drag-start", () => {
   const c = screen.getCursorScreenPoint(), [x, y] = win.getPosition();
@@ -959,6 +1038,9 @@ app.whenReady().then(() => {
   if (!DEMO && !SNAPSHOT) startAddons();
   if (!SNAPSHOT) { buildTray(); applyOverlay(); }
   if (adopted) setTimeout(() => send("notice", "以前の設定・キャラクター・アドオンを引き継ぎました"), 2500);
+  // the usual moments Windows reshuffles the topmost windows
+  for (const ev of ["resume", "unlock-screen"]) powerMonitor.on(ev, () => { log.info(`${ev}: putting the windows back on top`); setTimeout(reassertOnTop, 1000); });
+  for (const ev of ["display-added", "display-removed", "display-metrics-changed"]) screen.on(ev, () => setTimeout(reassertOnTop, 1000));
 });
 app.on("before-quit", () => { if (addons) addons.stopAll(); });
 app.on("window-all-closed", () => app.quit());

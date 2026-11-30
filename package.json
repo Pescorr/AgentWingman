@@ -1,7 +1,7 @@
 {
   "name": "agent-wingman",
   "productName": "AgentWingman",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "A small always-on-top character above the taskbar that shows what AI agents and local LLM servers are doing.",
   "main": "src/main.js",
   "private": true,
@@ -34,13 +34,14 @@
     "files": [
       "package.json",
       "src/**",
+      "!src/**/_backups/**",
       "README.md",
       "ADDONS.md",
       "LICENSE"
     ],
     "extraFiles": [
-      { "from": "addons", "to": "addons", "filter": ["**/*", "!_disabled-*/**"] },
-      { "from": "characters", "to": "characters", "filter": ["_template/**", "pilot-sprite/**", "mannequin-anim/**"] },
+      { "from": "addons", "to": "addons", "filter": ["**/*", "!_disabled-*/**", "!agentchattr/**", "!**/_backups/**"] },
+      { "from": "characters", "to": "characters", "filter": ["_template/**", "pilot-sprite/**", "mannequin-anim/**", "!**/_backups/**"] },
       { "from": ".", "to": ".", "filter": ["README.md", "LICENSE"] }
     ],
     "win": {
